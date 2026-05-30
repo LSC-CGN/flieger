@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Geodreieck-Flieger · Köln</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Caveat:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#1f2d4a;--ink-soft:#46557a;--paper:#fbfaf4;--line:#c8d4e8;--accent:#d94f3d;}
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow:hidden;background:#cfe6ef;font-family:'Patrick Hand',cursive;}
+  #wrap{position:fixed;inset:0;}
+  canvas{display:block;}
+  .hud{position:absolute;top:14px;left:14px;
+    background:repeating-linear-gradient(transparent,transparent 21px,var(--line) 21px,var(--line) 22px),var(--paper);
+    border:1px solid #e6e2d2;border-left:3px solid var(--accent);border-radius:4px;
+    padding:8px 14px 6px 14px;box-shadow:2px 4px 12px rgba(40,50,80,.18);
+    color:var(--ink);line-height:22px;font-size:19px;pointer-events:none;user-select:none;}
+  .hud b{color:var(--accent);} .hud .small{color:var(--ink-soft);font-size:14px;line-height:19px;}
+  .title{position:absolute;top:16px;left:50%;transform:translateX(-50%);
+    font-family:'Caveat',cursive;font-weight:700;font-size:27px;color:#fff;
+    text-shadow:0 2px 0 rgba(40,60,100,.4);pointer-events:none;text-align:center;}
+  .modes{position:absolute;top:58px;left:50%;transform:translateX(-50%);
+    display:flex;gap:4px;background:var(--paper);border:1px solid #e6e2d2;
+    border-radius:22px;padding:4px;box-shadow:2px 3px 10px rgba(40,50,80,.18);user-select:none;z-index:5;}
+  .modes button{border:none;background:transparent;color:var(--ink-soft);
+    font-family:'Patrick Hand',cursive;font-size:16px;padding:5px 12px;border-radius:18px;cursor:pointer;}
+  .modes button.active{background:var(--accent);color:#fff;}
+  .sound{position:absolute;top:14px;right:14px;width:46px;height:46px;border-radius:50%;
+    background:var(--paper);border:1px solid #e6e2d2;box-shadow:2px 3px 10px rgba(40,50,80,.18);
+    display:flex;align-items:center;justify-content:center;font-size:21px;color:var(--ink);cursor:pointer;user-select:none;z-index:5;}
+  .sound.on{background:#fff4ec;border-color:var(--accent);color:var(--accent);}
+  .boost{position:absolute;right:20px;bottom:30px;width:90px;height:90px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ff7a63,var(--accent));border:none;
+    box-shadow:0 6px 16px rgba(180,60,40,.45),inset 0 -4px 8px rgba(0,0,0,.18);
+    color:#fff;font-family:'Caveat',cursive;font-size:26px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none;transition:transform .08s;z-index:5;}
+  .boost:active{transform:scale(.92);}
+  #joy{position:absolute;left:24px;bottom:28px;width:124px;height:124px;border-radius:50%;
+    background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.85),rgba(231,237,250,.7));
+    border:2px solid rgba(70,90,130,.35);box-shadow:0 5px 14px rgba(40,50,80,.25);touch-action:none;user-select:none;z-index:5;}
+  #joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;transform:translate(-50%,-50%);
+    background:radial-gradient(circle at 35% 30%,#5f7fc9,#2b4a9c);box-shadow:0 3px 8px rgba(20,40,90,.5),inset 0 -3px 6px rgba(0,0,0,.25);}
+  #joy .ring{position:absolute;inset:14px;border-radius:50%;border:1px dashed rgba(70,90,130,.3);}
+  #joy .ring2{position:absolute;left:50%;top:8px;transform:translateX(-50%);color:rgba(60,80,120,.5);font-size:13px;}
+  .pad{position:absolute;left:18px;bottom:24px;width:150px;height:150px;z-index:5;touch-action:none;}
+  .pad button{position:absolute;width:54px;height:54px;border-radius:16px;border:none;
+    background:linear-gradient(180deg,#5f7fc9,#2b4a9c);color:#fff;font-size:24px;
+    box-shadow:0 4px 10px rgba(20,40,90,.4),inset 0 -3px 6px rgba(0,0,0,.2);
+    display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none;transition:transform .08s;}
+  .pad button:active{transform:scale(.9);}
+  .pad .up{left:48px;top:0;} .pad .down{left:48px;bottom:0;} .pad .left{left:0;top:48px;} .pad .right{right:0;top:48px;}
+  .hint{position:absolute;left:50%;bottom:135px;transform:translateX(-50%);
+    background:rgba(251,250,244,.94);border:1px solid #e6e2d2;border-radius:8px;
+    padding:9px 16px;color:var(--ink);font-size:16px;text-align:center;
+    box-shadow:2px 4px 12px rgba(40,50,80,.2);max-width:80vw;transition:opacity .5s;z-index:6;}
+  .hidden{display:none!important;}
+  #err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#1f2d4a;font-size:20px;text-align:center;padding:30px;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="title">Geodreieck-Flieger · Köln</div>
+  <div class="modes" id="modes">
+    <button data-m="joy" class="active">Joystick</button>
+    <button data-m="tilt">Neigung</button>
+    <button data-m="btn">Tasten</button>
+  </div>
+  <div class="hud">Reifen: <b id="score">0</b><br>Höhe: <b id="alt">–</b><br><span class="small">Tempo <span id="spd">–</span></span></div>
+  <div class="sound" id="night" style="right:70px;">🌙</div>
+  <div class="sound" id="sound">🔇</div>
+  <div id="joy"><div class="ring"></div><span class="ring2">↑ steigen</span><div id="joyKnob"></div></div>
+  <div class="pad hidden" id="pad">
+    <button class="up" id="bUp">▲</button><button class="down" id="bDown">▼</button>
+    <button class="left" id="bLeft">◀</button><button class="right" id="bRight">▶</button>
+  </div>
+  <button class="boost" id="boost">Schub</button>
+  <div class="hint" id="hint">Über Köln: flieg um den Dom und durch die Reifen · ↑/↓ Höhe, ←/→ Kurven, roter Knopf = Schub</div>
+  <div id="err">Dein Browser konnte die 3D-Grafik (WebGL) nicht laden.</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+if(typeof THREE==='undefined'){document.getElementById('err').style.display='flex';return;}
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.setSize(innerWidth,innerHeight);
+const wrap=document.getElementById('wrap');
+wrap.appendChild(renderer.domElement);
+renderer.domElement.style.cssText='position:absolute;inset:0;z-index:0;';
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0xcfe6ef,600,2200);
+
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.5,4000);
+camera.position.set(0,60,80);
+
+// Himmel (Gradient)
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,
+  uniforms:{top:{value:new THREE.Color(0x4a9fe0)},bot:{value:new THREE.Color(0xeaf2dc)}},
+  vertexShader:`varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`uniform vec3 top;uniform vec3 bot;varying vec3 wp;void main(){float h=clamp((wp.y+300.0)/1600.0,0.0,1.0);gl_FragColor=vec4(mix(bot,top,h),1.0);}`});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(3000,32,16),skyMat));
+
+const hemi=new THREE.HemisphereLight(0xffffff,0x9bbf7a,0.95);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff4d6,0.85);sun.position.set(300,500,200);scene.add(sun);
+
+// ---------- Boden (Karopapier, unendlich) ----------
+function gridTexture(){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#dde7c8';g.fillRect(0,0,256,256);
+  g.strokeStyle='#c3d3b0';g.lineWidth=1;
+  for(let i=0;i<=256;i+=32){g.beginPath();g.moveTo(i,0);g.lineTo(i,256);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(256,i);g.stroke();}
+  g.strokeStyle='#aebf95';g.lineWidth=2;g.strokeRect(0,0,256,256);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(200,200);return t;
+}
+const groundTex=gridTexture();
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(8000,8000),new THREE.MeshLambertMaterial({map:groundTex,color:0xc7d8a8}));
+ground.rotation.x=-Math.PI/2;scene.add(ground);
+
+// ---------- Skyline-Silhouette am Horizont ----------
+function skylineTexture(){
+  const c=document.createElement('canvas');c.width=2048;c.height=320;const g=c.getContext('2d');
+  g.clearRect(0,0,2048,320);
+  const col='rgba(86,104,134,0.82)';g.fillStyle=col;
+  const base=320;
+  // verstreute Gebäude
+  let x=0;
+  while(x<2048){const w=14+Math.random()*46,h=40+Math.random()*120;g.fillRect(x,base-h,w,h);x+=w+4+Math.random()*10;}
+  // Kölner Dom (Doppelturm) – markant, etwa mittig
+  function dom(cx){
+    g.fillRect(cx-46,base-150,92,150);            // Langhaus
+    g.fillRect(cx-44,base-235,30,90);             // Turm links
+    g.fillRect(cx+14,base-235,30,90);             // Turm rechts
+    g.beginPath();g.moveTo(cx-44,base-235);g.lineTo(cx-29,base-300);g.lineTo(cx-14,base-235);g.fill(); // Spitze links
+    g.beginPath();g.moveTo(cx+14,base-235);g.lineTo(cx+29,base-300);g.lineTo(cx+44,base-235);g.fill(); // Spitze rechts
+    g.beginPath();g.moveTo(cx-8,base-150);g.lineTo(cx,base-185);g.lineTo(cx+8,base-150);g.fill();       // Vierungsturm
+  }
+  // Fernsehturm (Colonius) mit Verdickung
+  function tvtower(cx){g.fillRect(cx-3,base-260,6,260);g.beginPath();g.ellipse(cx,base-205,13,22,0,0,Math.PI*2);g.fill();g.fillRect(cx-1,base-300,2,40);}
+  // spitzer Turm
+  function spire(cx){g.fillRect(cx-10,base-130,20,130);g.beginPath();g.moveTo(cx-10,base-130);g.lineTo(cx,base-200);g.lineTo(cx+10,base-130);g.fill();}
+  dom(360);tvtower(620);spire(950);dom(1480);tvtower(1180);spire(1750);
+  const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.repeat.set(3,1);return t;
+}
+const skyline=new THREE.Mesh(
+  new THREE.CylinderGeometry(1500,1500,360,64,1,true),
+  new THREE.MeshBasicMaterial({map:skylineTexture(),transparent:true,side:THREE.BackSide,fog:false,depthWrite:false})
+);
+skyline.position.y=150;scene.add(skyline);
+
+// ---------- Prozedurale Texturen ----------
+function makeFacade(wall){
+  const S=128,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
+  const e=document.createElement('canvas');e.width=e.height=S;const ge=e.getContext('2d');
+  g.fillStyle=wall;g.fillRect(0,0,S,S);
+  for(let i=0;i<140;i++){g.fillStyle='rgba(0,0,0,'+(Math.random()*0.05)+')';g.fillRect(Math.random()*S,Math.random()*S,2,2);}
+  ge.fillStyle='#000';ge.fillRect(0,0,S,S);
+  const n=4,pad=7,cell=(S-pad)/n;
+  for(let r=0;r<n;r++)for(let col=0;col<n;col++){
+    const x=pad+col*cell,y=pad+r*cell,w=cell-pad,h=cell-pad;
+    const b=110+Math.random()*90;
+    g.fillStyle='rgb('+(b*0.72|0)+','+(b*0.82|0)+','+(b|0)+')';g.fillRect(x,y,w,h);
+    g.strokeStyle='rgba(20,30,40,0.35)';g.lineWidth=1.5;g.strokeRect(x,y,w,h);
+    if(Math.random()<0.6){const wb=Math.random();ge.fillStyle='rgba(255,'+(205+wb*40|0)+','+(130+wb*90|0)+','+(0.55+wb*0.45)+')';ge.fillRect(x,y,w,h);}
+  }
+  const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  const emis=new THREE.CanvasTexture(e);emis.wrapS=emis.wrapT=THREE.RepeatWrapping;
+  return {tex,emis};
+}
+function makeGlass(tint){
+  const S=128,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
+  const e=document.createElement('canvas');e.width=e.height=S;const ge=e.getContext('2d');
+  const grd=g.createLinearGradient(0,0,S,S);grd.addColorStop(0,tint);grd.addColorStop(1,'#dfeef6');
+  g.fillStyle=grd;g.fillRect(0,0,S,S);ge.fillStyle='#000';ge.fillRect(0,0,S,S);
+  g.strokeStyle='rgba(255,255,255,0.35)';g.lineWidth=2;
+  for(let y=8;y<S;y+=14){g.beginPath();g.moveTo(0,y);g.lineTo(S,y);g.stroke();
+    if(Math.random()<0.5){ge.fillStyle='rgba(180,220,255,0.7)';ge.fillRect(0,y-6,S,10);}}
+  g.strokeStyle='rgba(40,70,90,0.2)';for(let x=12;x<S;x+=20){g.beginPath();g.moveTo(x,0);g.lineTo(x,S);g.stroke();}
+  const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  const emis=new THREE.CanvasTexture(e);emis.wrapS=emis.wrapT=THREE.RepeatWrapping;
+  return {tex,emis};
+}
+function makeStone(){
+  const S=128,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
+  g.fillStyle='#4f4a43';g.fillRect(0,0,S,S);
+  g.strokeStyle='rgba(20,18,16,0.5)';g.lineWidth=1;
+  for(let x=0;x<S;x+=10){g.beginPath();g.moveTo(x,0);g.lineTo(x,S);g.stroke();}
+  g.strokeStyle='rgba(20,18,16,0.25)';for(let y=0;y<S;y+=22){g.beginPath();g.moveTo(0,y);g.lineTo(S,y);g.stroke();}
+  for(let i=0;i<200;i++){g.fillStyle='rgba(255,255,255,'+(Math.random()*0.04)+')';g.fillRect(Math.random()*S,Math.random()*S,1,1);}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
+}
+function makeWater(){
+  const S=128,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
+  const grd=g.createLinearGradient(0,0,0,S);grd.addColorStop(0,'#2f6486');grd.addColorStop(1,'#4f86a6');
+  g.fillStyle=grd;g.fillRect(0,0,S,S);
+  g.strokeStyle='rgba(220,240,255,0.25)';g.lineWidth=1.5;
+  for(let i=0;i<28;i++){const y=Math.random()*S;g.beginPath();g.moveTo(0,y);for(let x=0;x<=S;x+=16)g.lineTo(x,y+Math.sin(x*0.3+i)*2);g.stroke();}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(40,3);return t;
+}
+
+// ---------- Stilisiertes Köln ----------
+const city=new THREE.Group();scene.add(city);
+const buildingMats=[];                          // für Nacht-Modus
+const roofMat=new THREE.MeshLambertMaterial({color:0x6e6960});
+function box(w,h,d,color,opts){return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial(Object.assign({color},opts||{})));}
+
+// Rhein (Wassertextur)
+const waterTex=makeWater();
+const river=new THREE.Mesh(new THREE.PlaneGeometry(2200,90),new THREE.MeshLambertMaterial({map:waterTex,color:0x9fd0e6}));
+river.rotation.x=-Math.PI/2;river.position.set(0,0.8,160);city.add(river);
+
+// Fassaden-Pool
+const facadePool=[];['#c9bca3','#b7c0ca','#c6b3a0','#a7b49e','#d4cab6','#9fb0bf'].forEach(w=>facadePool.push(makeFacade(w)));
+const glassPool=[makeGlass('#7fb0cc'),makeGlass('#8bbfae')];
+function textured(w,h,d,x,z,pool){
+  const f=pool[(Math.random()*pool.length)|0];
+  const map=f.tex.clone();map.needsUpdate=true;map.repeat.set(Math.max(1,Math.round(w/8)),Math.max(1,Math.round(h/8)));
+  const emap=f.emis.clone();emap.needsUpdate=true;emap.repeat.copy(map.repeat);
+  const side=new THREE.MeshLambertMaterial({map,emissiveMap:emap,emissive:0x000000});buildingMats.push(side);
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),[side,side,roofMat,roofMat,side,side]);
+  m.position.set(x,h/2,z);city.add(m);return m;
+}
+for(let i=0;i<120;i++){
+  const ang=Math.random()*Math.PI*2,dist=70+Math.random()*620;
+  const x=Math.cos(ang)*dist,z=Math.sin(ang)*dist;
+  if(Math.abs(z-160)<58)continue;
+  if(Math.abs(x)<55&&Math.abs(z)<60)continue;
+  const h=10+Math.random()*60,w=12+Math.random()*20,d=12+Math.random()*20;
+  textured(w,h,d,x,z,Math.random()<0.18?glassPool:facadePool);
+}
+
+// Bäume am Rheinufer
+function tree(x,z){const t=new THREE.Group();
+  const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.9,5,6),new THREE.MeshLambertMaterial({color:0x6b4a2b}));tr.position.y=2.5;t.add(tr);
+  const cr=new THREE.Mesh(new THREE.SphereGeometry(4,8,6),new THREE.MeshLambertMaterial({color:0x4f8a3c}));cr.position.y=7;cr.scale.y=1.1;t.add(cr);
+  t.position.set(x,0,z);city.add(t);}
+for(let i=0;i<44;i++){const x=-650+Math.random()*1300,side=Math.random()<0.5?-1:1,z=160+side*(50+Math.random()*20);tree(x,z);}
+
+// Kölner Dom (Steintextur, gotische Türme)
+const stoneTex=makeStone();
+const domMat=new THREE.MeshLambertMaterial({map:stoneTex.clone(),color:0x6a655c});domMat.map.needsUpdate=true;domMat.map.repeat.set(4,6);
+const dom=new THREE.Group();
+const nave=new THREE.Mesh(new THREE.BoxGeometry(30,42,80),domMat);nave.position.set(0,21,0);dom.add(nave);
+const roofD=new THREE.Mesh(new THREE.BoxGeometry(31,8,80),new THREE.MeshLambertMaterial({color:0x3f3a34}));roofD.position.set(0,46,0);dom.add(roofD);
+function domTower(x){
+  const tw=new THREE.Mesh(new THREE.BoxGeometry(17,78,17),domMat);tw.position.set(x,39,-34);dom.add(tw);
+  const sp=new THREE.Mesh(new THREE.ConeGeometry(12,48,4),new THREE.MeshLambertMaterial({color:0x55504a}));sp.rotation.y=Math.PI/4;sp.position.set(x,102,-34);dom.add(sp);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(4,26,4),new THREE.MeshLambertMaterial({color:0x55504a}));tip.rotation.y=Math.PI/4;tip.position.set(x,138,-34);dom.add(tip);
+}
+domTower(-9);domTower(9);
+const vier=new THREE.Mesh(new THREE.ConeGeometry(7,30,6),new THREE.MeshLambertMaterial({color:0x55504a}));vier.position.set(0,62,8);dom.add(vier);
+city.add(dom);
+
+// Hohenzollernbrücke
+const bridge=new THREE.Group();
+const deck=box(20,3,150,0x8a8f96);deck.position.set(0,9,160);bridge.add(deck);
+for(let k=-1;k<=1;k++){const arch=new THREE.Mesh(new THREE.TorusGeometry(26,2.2,8,20,Math.PI),new THREE.MeshLambertMaterial({color:0x6f757d}));arch.position.set(0,9,160+k*46);arch.rotation.y=Math.PI/2;bridge.add(arch);}
+city.add(bridge);
+
+// Kranhäuser (Glasfassade, L-Form)
+function kranhaus(x){
+  const g=new THREE.Group(),gf=glassPool[0];
+  const mk=(w,h,d)=>{const map=gf.tex.clone();map.needsUpdate=true;map.repeat.set(Math.max(1,Math.round(w/8)),Math.max(1,Math.round(h/8)));const emap=gf.emis.clone();emap.needsUpdate=true;emap.repeat.copy(map.repeat);const mat=new THREE.MeshPhongMaterial({map,emissiveMap:emap,emissive:0x000000,specular:0x99bbdd,shininess:60});buildingMats.push(mat);return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);};
+  const slab=mk(20,72,34);slab.position.set(0,36,0);g.add(slab);
+  const head=mk(20,24,46);head.position.set(0,60,28);g.add(head);
+  g.position.set(x,0,250);city.add(g);
+}
+kranhaus(150);kranhaus(205);kranhaus(260);
+
+// Fernsehturm Colonius
+const tv=new THREE.Group();
+const shaft=new THREE.Mesh(new THREE.CylinderGeometry(4,6,180,16),new THREE.MeshLambertMaterial({color:0xd8d8d8}));shaft.position.y=90;tv.add(shaft);
+const pod=new THREE.Mesh(new THREE.SphereGeometry(13,16,12),new THREE.MeshLambertMaterial({color:0xb9bcc2}));pod.position.y=150;pod.scale.y=0.7;tv.add(pod);
+const ant=new THREE.Mesh(new THREE.CylinderGeometry(1,1,60,8),new THREE.MeshLambertMaterial({color:0x999999}));ant.position.y=205;tv.add(ant);
+tv.position.set(-360,0,-260);city.add(tv);
+
+// ---------- Wolken ----------
+const cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:0.9});
+const clouds=[];
+for(let i=0;i<24;i++){
+  const g=new THREE.Group();const n=3+Math.floor(Math.random()*3);
+  for(let j=0;j<n;j++){const s=new THREE.Mesh(new THREE.SphereGeometry(8+Math.random()*10,10,8),cloudMat);s.position.set((Math.random()-0.5)*26,(Math.random()-0.5)*6,(Math.random()-0.5)*26);s.scale.y=0.6;g.add(s);}
+  clouds.push(g);scene.add(g);
+}
+function scatterClouds(cx,cz){for(const c of clouds)c.position.set(cx+(Math.random()-0.5)*1700,120+Math.random()*260,cz+(Math.random()-0.5)*1700);}
+
+// ---------- Reifen ----------
+const ringMat=new THREE.MeshLambertMaterial({color:0xe0683f});
+const rings=[];
+for(let i=0;i<6;i++){const m=new THREE.Mesh(new THREE.TorusGeometry(11,1.5,10,28),ringMat);scene.add(m);rings.push({mesh:m});}
+function placeRing(r,cx,cz){const a=Math.random()*Math.PI*2,d=140+Math.random()*420;r.mesh.position.set(cx+Math.cos(a)*d,30+Math.random()*170,cz+Math.sin(a)*d);r.mesh.rotation.set(Math.random()*0.7,Math.random()*Math.PI*2,Math.random()*0.7);}
+
+// ---------- Flieger ----------
+const plane=new THREE.Group();
+const body=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,7,16),new THREE.MeshLambertMaterial({color:0x274aa0}));body.rotation.x=Math.PI/2;plane.add(body);
+const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.44,0.44,1.4,16),new THREE.MeshLambertMaterial({color:0x16306e}));cap.rotation.x=Math.PI/2;cap.position.z=2.5;plane.add(cap);
+const nose=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.2,16),new THREE.MeshLambertMaterial({color:0xd8dde8}));nose.rotation.x=-Math.PI/2;nose.position.z=-4;plane.add(nose);
+const clip=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.18,2.4),new THREE.MeshLambertMaterial({color:0x111}));clip.position.set(0,0.5,1.8);plane.add(clip);
+const wpts=[new THREE.Vector3(0,0,-0.5),new THREE.Vector3(-7,0,3.5),new THREE.Vector3(7,0,3.5)];
+const wg=new THREE.BufferGeometry().setFromPoints(wpts);wg.setIndex([0,1,2]);wg.computeVertexNormals();
+plane.add(new THREE.Mesh(wg,new THREE.MeshLambertMaterial({color:0x7fbf6b,transparent:true,opacity:0.5,side:THREE.DoubleSide})));
+plane.add(new THREE.LineLoop(wg,new THREE.LineBasicMaterial({color:0x3f8a46,transparent:true,opacity:0.7})));
+plane.position.set(0,150,560);plane.scale.setScalar(2.8);scene.add(plane);
+
+// ---------- Steuerung ----------
+let mode='joy';
+const input={pitch:0,roll:0,boost:false};
+const modesEl=document.getElementById('modes'),joyEl=document.getElementById('joy'),padEl=document.getElementById('pad');
+const pad={up:false,down:false,left:false,right:false};
+modesEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m);});
+function setMode(m){mode=m;[...modesEl.children].forEach(b=>b.classList.toggle('active',b.dataset.m===m));
+  joyEl.classList.toggle('hidden',m!=='joy');padEl.classList.toggle('hidden',m!=='btn');
+  input.pitch=0;input.roll=0;pad.up=pad.down=pad.left=pad.right=false;resetKnob();
+  if(m==='tilt')enableTilt();
+  showHint(m==='joy'?'Joystick: ↑/↓ steigen & sinken · ←/→ rollen & kurven':m==='tilt'?'Handy neigen: vor/zurück = sinken/steigen · seitlich = rollen':'Pfeile halten: ▲▼ Höhe · ◀▶ rollen');}
+
+const knob=document.getElementById('joyKnob');
+let joyActive=false,joyId=null,joyCx=0,joyCy=0,joyR=46;
+function joyRect(){const r=joyEl.getBoundingClientRect();joyCx=r.left+r.width/2;joyCy=r.top+r.height/2;}
+function resetKnob(){knob.style.transform='translate(-50%,-50%)';}
+function jStart(e){if(mode!=='joy')return;e.preventDefault();joyRect();joyActive=true;const t=e.changedTouches?e.changedTouches[0]:e;joyId=e.changedTouches?t.identifier:'m';jMove(e);}
+function jMove(e){if(!joyActive)return;e.preventDefault();let t=e.changedTouches?[...e.changedTouches].find(x=>x.identifier===joyId)||e.touches[0]:e;if(!t)return;
+  let dx=t.clientX-joyCx,dy=t.clientY-joyCy;const d=Math.hypot(dx,dy);if(d>joyR){dx*=joyR/d;dy*=joyR/d;}
+  knob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+  input.roll=Math.max(-1,Math.min(1,dx/joyR));input.pitch=Math.max(-1,Math.min(1,-dy/joyR));}
+function jEnd(){if(!joyActive)return;joyActive=false;joyId=null;input.pitch=0;input.roll=0;resetKnob();}
+joyEl.addEventListener('touchstart',jStart,{passive:false});joyEl.addEventListener('touchmove',jMove,{passive:false});
+joyEl.addEventListener('touchend',jEnd);joyEl.addEventListener('touchcancel',jEnd);joyEl.addEventListener('mousedown',jStart);
+addEventListener('mousemove',e=>{if(joyActive&&joyId==='m')jMove(e);});addEventListener('mouseup',()=>{if(joyId==='m')jEnd();});
+
+let tiltOn=false,beta0=null,gamma0=null;
+function enableTilt(){if(tiltOn)return;const start=()=>{addEventListener('deviceorientation',onTilt);tiltOn=true;};
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(s=>{s==='granted'?start():showHint('Neigung abgelehnt – nimm Joystick oder Tasten');}).catch(()=>showHint('Neigung nicht verfügbar'));
+  }else if('DeviceOrientationEvent' in window){start();}else{showHint('Gerät unterstützt keine Neigung');}}
+function onTilt(e){if(mode!=='tilt')return;if(e.beta==null||e.gamma==null)return;if(beta0==null){beta0=e.beta;gamma0=e.gamma;}
+  input.pitch=Math.max(-1,Math.min(1,(e.beta-beta0)/26));input.roll=Math.max(-1,Math.min(1,(e.gamma-gamma0)/26));}
+
+function bindHold(el,setter){const on=e=>{e.preventDefault();setter(true);hideHint();};const off=e=>{e.preventDefault();setter(false);};
+  el.addEventListener('touchstart',on,{passive:false});el.addEventListener('touchend',off,{passive:false});el.addEventListener('touchcancel',off,{passive:false});el.addEventListener('mousedown',on);addEventListener('mouseup',off);}
+bindHold(document.getElementById('bUp'),v=>pad.up=v);bindHold(document.getElementById('bDown'),v=>pad.down=v);
+bindHold(document.getElementById('bLeft'),v=>pad.left=v);bindHold(document.getElementById('bRight'),v=>pad.right=v);
+bindHold(document.getElementById('boost'),v=>input.boost=v);
+
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')e.preventDefault();});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+
+let hintTimer;const hintEl=document.getElementById('hint');
+function showHint(t){hintEl.textContent=t;hintEl.style.opacity=1;clearTimeout(hintTimer);hintTimer=setTimeout(hideHint,5000);}
+function hideHint(){hintEl.style.opacity=0;clearTimeout(hintTimer);}
+hintTimer=setTimeout(hideHint,8000);
+
+let audio=null,osc=null,gain=null,soundOn=false;
+const soundBtn=document.getElementById('sound');
+function initAudio(){if(audio)return;audio=new (window.AudioContext||window.webkitAudioContext)();osc=audio.createOscillator();osc.type='sawtooth';gain=audio.createGain();gain.gain.value=0;const f=audio.createBiquadFilter();f.type='lowpass';f.frequency.value=950;osc.connect(f);f.connect(gain);gain.connect(audio.destination);osc.start();}
+soundBtn.addEventListener('click',()=>{initAudio();if(audio.state==='suspended')audio.resume();soundOn=!soundOn;soundBtn.classList.toggle('on',soundOn);soundBtn.textContent=soundOn?'🔊':'🔇';if(!soundOn&&gain)gain.gain.setTargetAtTime(0,audio.currentTime,0.05);});
+
+// Tag / Nacht
+let night=false;const nightBtn=document.getElementById('night');
+function setNight(on){
+  night=on;nightBtn.textContent=on?'☀️':'🌙';nightBtn.classList.toggle('on',on);
+  skyMat.uniforms.top.value.set(on?0x0a1733:0x4a9fe0);
+  skyMat.uniforms.bot.value.set(on?0x24375f:0xeaf2dc);
+  scene.fog.color.set(on?0x16223f:0xcfe6ef);
+  hemi.intensity=on?0.34:0.95;sun.intensity=on?0.22:0.85;
+  ground.material.color.set(on?0x44513c:0xc7d8a8);
+  skyline.material.color.set(on?0x2a3550:0xffffff);
+  for(const m of buildingMats)m.emissive.set(on?0xffd49a:0x000000);
+}
+nightBtn.addEventListener('click',()=>setNight(!night));
+
+const elScore=document.getElementById('score'),elAlt=document.getElementById('alt'),elSpd=document.getElementById('spd');
+let score=0,speed=44;
+const SPD_MIN=24,SPD_CRUISE=48,SPD_MAX=135,PITCH_RATE=1.3,ROLL_RATE=2.2,YAW_RATE=1.0;
+const fwd=new THREE.Vector3(),camTarget=new THREE.Vector3(),camLook=new THREE.Vector3(),tmp=new THREE.Vector3();
+const camOffset=new THREE.Vector3(0,11,52);
+const clock=new THREE.Clock();
+scatterClouds(0,0);for(const r of rings)placeRing(r,0,80);
+
+function tick(){
+  const dt=Math.min(clock.getDelta(),0.05);
+  let pitch=input.pitch,roll=input.roll;
+  if(mode==='btn'){pitch=(pad.up?1:0)-(pad.down?1:0);roll=(pad.right?1:0)-(pad.left?1:0);}
+  if(keys['arrowup']||keys['w'])pitch=1;if(keys['arrowdown']||keys['s'])pitch=-1;
+  if(keys['arrowleft']||keys['a'])roll=-1;if(keys['arrowright']||keys['d'])roll=1;
+  const boosting=input.boost||keys[' ']||keys['shift'];
+
+  plane.rotateX(pitch*PITCH_RATE*dt);
+  plane.rotateZ(-roll*ROLL_RATE*dt);
+  plane.rotateY(-roll*YAW_RATE*dt);
+  fwd.set(0,0,-1).applyQuaternion(plane.quaternion).normalize();
+
+  speed+=-fwd.y*34*dt;if(boosting)speed+=62*dt;speed+=(SPD_CRUISE-speed)*0.4*dt;
+  speed=Math.max(SPD_MIN,Math.min(SPD_MAX,speed));
+  plane.position.addScaledVector(fwd,speed*dt);
+  if(plane.position.y<6){plane.position.y=6;if(fwd.y<0)speed*=0.985;}
+  if(plane.position.y>560)plane.position.y=560;
+
+  ground.position.x=plane.position.x;ground.position.z=plane.position.z;
+  groundTex.offset.set(plane.position.x/40,-plane.position.z/40);
+  skyline.position.x=camera.position.x;skyline.position.z=camera.position.z;
+  waterTex.offset.x+=dt*0.05;
+  for(const c of clouds){if(Math.abs(c.position.x-plane.position.x)>1200||Math.abs(c.position.z-plane.position.z)>1200){c.position.x=plane.position.x+(Math.random()-0.5)*1700;c.position.z=plane.position.z+(Math.random()-0.5)*1700;c.position.y=120+Math.random()*260;}}
+
+  for(const r of rings){r.mesh.rotation.z+=0.4*dt;
+    if(Math.abs(r.mesh.position.x-plane.position.x)>950||Math.abs(r.mesh.position.z-plane.position.z)>950){placeRing(r,plane.position.x,plane.position.z);continue;}
+    if(plane.position.distanceTo(r.mesh.position)<10){score++;elScore.textContent=score;speed=Math.min(SPD_MAX,speed+10);placeRing(r,plane.position.x,plane.position.z);}}
+
+  camTarget.copy(camOffset).applyQuaternion(plane.quaternion).add(plane.position);
+  camTarget.y=Math.max(camTarget.y,plane.position.y-4);
+  camera.position.lerp(camTarget,Math.min(1,dt*8));
+  camLook.copy(fwd).multiplyScalar(12).add(plane.position);
+  camera.up.set(0,1,0).lerp(tmp.set(0,1,0).applyQuaternion(plane.quaternion),0.35).normalize();
+  camera.lookAt(camLook);
+  const fov=60+(speed-SPD_CRUISE)/(SPD_MAX-SPD_CRUISE)*16;
+  camera.fov+=(Math.max(58,fov)-camera.fov)*0.1;camera.updateProjectionMatrix();
+
+  if(soundOn&&osc&&gain){const f=70+(speed-SPD_MIN)/(SPD_MAX-SPD_MIN)*170;osc.frequency.setTargetAtTime(f,audio.currentTime,0.05);gain.gain.setTargetAtTime(boosting?0.10:0.06,audio.currentTime,0.08);}
+  elAlt.textContent=Math.round(plane.position.y)+' m';elSpd.textContent=Math.round(speed);
+
+  renderer.render(scene,camera);
+  requestAnimationFrame(tick);
+}
+tick();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+})();
+</script>
+</body>
+</html>
